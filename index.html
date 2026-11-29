@@ -61,6 +61,8 @@ input{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;bac
 body.locked main,body.locked .fab,body.locked #acct{display:none}
 #acct{max-width:640px;margin:0 auto;padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
 #acct:empty{display:none}
+.tabs button{font-size:14px;padding:10px 4px}
+.msg{white-space:pre-wrap;font:inherit;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
 </style>
 </head>
 <body class="locked">
@@ -81,6 +83,7 @@ body.locked main,body.locked .fab,body.locked #acct{display:none}
   <form method="dialog" id="f" onsubmit="return false">
     <h2 style="margin-top:0">New loan</h2>
     <label for="fr">Friend</label><input id="fr" list="fl" required autocomplete="off"><datalist id="fl"></datalist>
+    <label for="ph">WhatsApp number (optional)</label><input id="ph" type="tel" inputmode="tel" autocomplete="off" placeholder="10 digits, or with country code">
     <label for="nt">Note (optional)</label><input id="nt" placeholder="e.g. Slice loan for phone">
     <div class="two">
       <div><label for="am">Amount taken (₹)</label><input id="am" type="number" min="1" required inputmode="decimal"></div>
@@ -129,9 +132,31 @@ function slice(){const cur=cycleKey();let borrowed=0,total=0,fromNow=0,thisM=0;c
     h+=`<div class="card"><div class="row"><b>${d.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}${k==cur?" (next)":""}</b><span class="amt">${inr(sum)}</span></div><div class="mute">${Object.entries(names).map(([n,a])=>esc(n)+" "+inr(a)).join(" · ")}</div></div>`});
   return h}
 function settle(id){if(confirm("Friend repaid this whole loan? All remaining months will be marked paid and it will stop appearing in monthly dues.")){const l=S.loans.find(x=>x.id==id);l.paid=Array.from({length:l.months},(_,k)=>k);l.settled=true;save();render()}}
+const normPhone=v=>{let d=String(v||"").replace(/\D/g,"");if(d.length==11&&d[0]=="0")d=d.slice(1);if(d.length==10)d="91"+d;return d};
+const phoneOf=name=>{const n=String(name).trim().toLowerCase(),ls=S.loans.filter(l=>l.friend.toLowerCase()==n&&l.phone);return ls.length?ls[ls.length-1].phone:""};
+const SENT="loanLedger.sent";
+const sentGet=()=>{try{return JSON.parse(localStorage.getItem(SENT)||"{}")}catch(e){return{}}};
+const sentMark=(k,n)=>{const s=sentGet();(s[k]=s[k]||{})[n.toLowerCase()]=1;try{localStorage.setItem(SENT,JSON.stringify(s))}catch(e){}};
+const wasSent=(k,n)=>!!(sentGet()[k]||{})[n.toLowerCase()];
+const ikey=i=>i.dd.getFullYear()*12+i.dd.getMonth();
+function dueRows(f,cm){const r=[];f.loans.forEach(l=>inst(l).forEach(i=>{if(!i.paid&&ikey(i)==cm)r.push({l,i})}));return r}
+function msgText(f,cm){const rows=dueRows(f,cm),tot=rows.reduce((a,r)=>a+r.l.monthly,0);
+  return "Hi "+f.name+", a friendly reminder for "+keyName(cm)+".\nYour total repayment this month: "+inr(tot)+"\n"+rows.map(r=>"\u2022 "+(r.l.note||"Loan of "+inr(r.l.amount))+": "+inr(r.l.monthly)+", due "+fmt(r.i.dd)).join("\n")+"\nPlease pay by the due date. Thank you!"}
+function findF(name){return friends().find(x=>x.name.toLowerCase()==String(name).toLowerCase())}
+function editPhone(name){const v=prompt("WhatsApp number for "+name+" (10 digits for India, or with country code). Leave empty to remove.",phoneOf(name));if(v===null)return;const p=normPhone(v);S.loans.forEach(l=>{if(l.friend.toLowerCase()==name.toLowerCase())l.phone=p});save();render()}
+function wa(name){const cm=cycleKey(),f=findF(name);if(!f)return;const p=phoneOf(f.name);if(!p)return editPhone(f.name);
+  sentMark(cm,f.name);window.open("https://wa.me/"+p+"?text="+encodeURIComponent(msgText(f,cm)),"_blank");render()}
+function copyMsg(name){const f=findF(name);if(!f)return;try{navigator.clipboard.writeText(msgText(f,cycleKey())).then(()=>alert("Message copied"))}catch(e){alert("Could not copy")}}
+function remind(){const cm=cycleKey(),fs=friends();let any=false,h=`<h1>Reminders</h1><p class="sub">WhatsApp messages for ${keyName(cm)}. Tap Send, WhatsApp opens with the message ready, then press send there.</p>`;
+  fs.forEach(f=>{const rows=dueRows(f,cm);if(!rows.length)return;any=true;const tot=rows.reduce((a,r)=>a+r.l.monthly,0),p=phoneOf(f.name),sent=wasSent(cm,f.name);
+    h+=`<div class="card"><div class="row"><b>${esc(f.name)}</b><span class="amt">${inr(tot)}</span></div><div class="mute">${p?"+"+p:"No WhatsApp number yet"}${sent?' \u00b7 <span class="ok">opened \u2713</span>':""}</div>
+    <pre class="msg">${esc(msgText(f,cm))}</pre><div class="row" style="justify-content:flex-start"><button class="b" data-w="${esc(f.name)}">${p?(sent?"Send again":"Send on WhatsApp"):"Add number"}</button><button class="g" data-cp="${esc(f.name)}">Copy</button></div></div>`});
+  if(!any)h+=`<div class="empty">${fs.length?"Everyone has paid for "+keyName(cm)+". Nothing to remind.":"No friends yet."}</div>`;
+  return h}
 function month(){
-  const all=stats(S.loans),fs=friends(),cm=cycleKey();let mt=0,mp=0;S.loans.forEach(l=>inst(l).forEach(i=>{if(i.dd.getFullYear()*12+i.dd.getMonth()==cm){mt+=l.monthly;if(i.paid)mp+=l.monthly}}));let h=`<h1>This month</h1><p class="sub">Collecting for ${keyName(cm)}. On the 5th of each month this moves on to the next month.</p>
+  const all=stats(S.loans),fs=friends(),cm=cycleKey();let mt=0,mp=0;S.loans.forEach(l=>inst(l).forEach(i=>{if(i.dd.getFullYear()*12+i.dd.getMonth()==cm){mt+=l.monthly;if(i.paid)mp+=l.monthly}}));let pend=0;fs.forEach(f=>{if(dueRows(f,cm).length&&!wasSent(cm,f.name))pend++});let h=`<h1>This month</h1><p class="sub">Collecting for ${keyName(cm)}. On the 5th of each month this moves on to the next month.</p>
   <div class="card"><div class="mute">Still to collect for ${keyName(cm)}</div><div class="row"><b style="font-size:28px">${inr(mt-mp)}</b><span class="mute">of ${inr(mt)} total</span></div><div class="bar"><i style="width:${mt?mp/mt*100:0}%"></i></div>${fs.map(f=>{let a=0,p=0;f.loans.forEach(l=>inst(l).forEach(i=>{if(i.dd.getFullYear()*12+i.dd.getMonth()==cm){a+=l.monthly;if(i.paid)p+=l.monthly}}));return a?`<div class="item"><span>${esc(f.name)}</span><span class="amt ${p==a?"ok":""}">${p==a?"✓ collected":inr(a-p)}</span></div>`:""}).join("")}${mt?"":'<div class="mute">No installments fall in this month. Check each loan’s first repayment month.</div>'}</div>
+  ${pend?`<div class="card row"><span>📲 ${pend} reminder${pend>1?"s":""} ready for ${keyName(cm)}</span><button class="b" data-go="1">Send</button></div>`:""}
   <div class="sum"><div><b class="due">${inr(all.dueNow)}</b><span>Due now</span></div><div><b class="bad">${inr(all.overdue)}</b><span>Overdue</span></div>
   <div><b>${inr(all.left)}</b><span>Still to collect</span></div><div><b>${inr(all.paidAmt)}</b><span>Collected so far</span></div></div>`;
   let any=false;
@@ -151,7 +176,7 @@ function list(){const fs=friends();let h=`<h1>Friends</h1><p class="sub">Everyth
     <div class="mute">${s.overdue?`<span class="bad">${inr(s.overdue)} overdue</span> · `:""}${s.dueNow?`<span class="due">${inr(s.dueNow)} due now</span>`:"Nothing due now"}</div></div>`});
   return h}
 function profile(){const f=friends().find(x=>x.name.toLowerCase()==open.toLowerCase());if(!f){open=null;return list()}
-  const s=stats(f.loans);let h=`<button class="back" id="bk">‹ All friends</button><h1>${esc(f.name)}</h1><p class="sub">${f.loans.length} loan${f.loans.length>1?"s":""}</p>
+  const s=stats(f.loans);let h=`<button class="back" id="bk">‹ All friends</button><h1>${esc(f.name)}</h1><p class="sub">${f.loans.length} loan${f.loans.length>1?"s":""} · ${phoneOf(f.name)?"WhatsApp +"+phoneOf(f.name):"No WhatsApp number"} <button class="g" data-p="${esc(f.name)}" style="padding:4px 10px;margin-left:6px">${phoneOf(f.name)?"Edit":"Add number"}</button></p>
   <div class="sum"><div><b>${inr(s.borrowed)}</b><span>Total borrowed</span></div><div><b>${inr(s.total)}</b><span>Total to repay</span></div>
   <div><b class="ok">${inr(s.paidAmt)}</b><span>Repaid</span></div><div><b>${inr(s.left)}</b><span>Balance</span></div></div>`;
   h+=`<h2>Loans</h2>`;
@@ -164,24 +189,30 @@ function profile(){const f=friends().find(x=>x.name.toLowerCase()==open.toLowerC
     <div class="row" style="margin-top:10px;justify-content:flex-start">${n<l.months?`<button class="b" data-s="${l.id}">Paid in full</button>`:""}<button class="g" data-d="${l.id}">Delete loan</button></div></div>`});
   return h}
 function render(){
-  $("#app").innerHTML=(open?"":`<div class="tabs"><button data-v="month" class="${view=="month"?"on":""}">This month</button><button data-v="friends" class="${view=="friends"?"on":""}">Friends</button><button data-v="slice" class="${view=="slice"?"on":""}">Slice</button></div>`)+(open?profile():view=="month"?month():view=="slice"?slice():list());
+  $("#app").innerHTML=(open?"":`<div class="tabs"><button data-v="month" class="${view=="month"?"on":""}">This month</button><button data-v="friends" class="${view=="friends"?"on":""}">Friends</button><button data-v="slice" class="${view=="slice"?"on":""}">Slice</button><button data-v="remind" class="${view=="remind"?"on":""}">Remind</button></div>`)+(open?profile():view=="month"?month():view=="slice"?slice():view=="remind"?remind():list());
   $("#fl").innerHTML=friends().map(f=>`<option value="${esc(f.name)}">`).join("")}
-$("#app").addEventListener("click",e=>{const t=e.target.closest("[data-t],[data-all],[data-f],[data-d],[data-s],[data-v],#bk");if(!t)return;
+$("#app").addEventListener("click",e=>{const t=e.target.closest("[data-t],[data-all],[data-f],[data-d],[data-s],[data-p],[data-w],[data-cp],[data-go],[data-v],#bk");if(!t)return;
   if(t.dataset.t){const[a,b]=t.dataset.t.split(":");toggle(+a,+b)}
   else if(t.dataset.all)payAll(t.dataset.all);
   else if(t.dataset.f){open=t.dataset.f;render();scrollTo(0,0)}
   else if(t.dataset.d)del(+t.dataset.d);
   else if(t.dataset.s)settle(+t.dataset.s);
+  else if(t.dataset.p)editPhone(t.dataset.p);
+  else if(t.dataset.w)wa(t.dataset.w);
+  else if(t.dataset.cp)copyMsg(t.dataset.cp);
+  else if(t.dataset.go){view="remind";render()}
   else if(t.dataset.v){view=t.dataset.v;render()}
   else if(t.id=="bk"){open=null;view="friends";render()}});
 $("#app").addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.dataset.f){open=e.target.dataset.f;render()}});
 const hint=()=>{const a=+$("#am").value,m=+$("#mo").value;
   const p=+$("#pm").value;$("#hint").textContent=(a&&m&&p)?`Total to repay: ${inr(p*m)}${p*m>a?` (${inr(p*m-a)} above the amount taken)`:""}`:""};
 ["am","mo","pm"].forEach(i=>$("#"+i).addEventListener("input",()=>{if(i=="pm")$("#pm").dataset.edited=1;hint()}));
-$("#add").onclick=()=>{$("#f").reset();delete $("#pm").dataset.edited;$("#dt").value=new Date().toISOString().slice(0,10);$("#dd").value=5;const n=new Date(),m1=new Date(n.getFullYear(),n.getMonth()+1,1);$("#fm").value=m1.getFullYear()+"-"+String(m1.getMonth()+1).padStart(2,"0");$("#hint").textContent="";if(open)$("#fr").value=open;$("#dlg").showModal()};
+const fillPhone=()=>{const ph=$("#ph");if(ph.dataset.edited)return;ph.value=phoneOf($("#fr").value)};
+$("#fr").addEventListener("input",fillPhone);$("#ph").addEventListener("input",()=>{$("#ph").dataset.edited=1});
+$("#add").onclick=()=>{$("#f").reset();delete $("#ph").dataset.edited;delete $("#pm").dataset.edited;$("#dt").value=new Date().toISOString().slice(0,10);$("#dd").value=5;const n=new Date(),m1=new Date(n.getFullYear(),n.getMonth()+1,1);$("#fm").value=m1.getFullYear()+"-"+String(m1.getMonth()+1).padStart(2,"0");$("#hint").textContent="";if(open){$("#fr").value=open;fillPhone()}$("#dlg").showModal()};
 $("#cx").onclick=()=>$("#dlg").close();
 $("#sv").onclick=()=>{if(!$("#f").reportValidity())return;
-  S.loans.push({id:Date.now(),friend:$("#fr").value.trim(),note:$("#nt").value.trim(),amount:+$("#am").value,date:$("#dt").value,first:$("#fm").value,months:Math.round(+$("#mo").value),monthly:+$("#pm").value,dueDay:Math.min(28,Math.max(1,+$("#dd").value||5)),paid:[]});
+  const ph=normPhone($("#ph").value);S.loans.push({id:Date.now(),phone:ph,friend:$("#fr").value.trim(),note:$("#nt").value.trim(),amount:+$("#am").value,date:$("#dt").value,first:$("#fm").value,months:Math.round(+$("#mo").value),monthly:+$("#pm").value,dueDay:Math.min(28,Math.max(1,+$("#dd").value||5)),paid:[]});if(ph)S.loans.forEach(l=>{if(l.friend.toLowerCase()==$("#fr").value.trim().toLowerCase())l.phone=ph});
   save();$("#dlg").close();render()};
 render();
 </script>

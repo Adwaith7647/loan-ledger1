@@ -1,4 +1,4 @@
-const CACHE = "loan-ledger-v2";
+const CACHE = "loan-ledger-v3";
 const FILES = ["./", "./index.html", "./sync.js", "./firebase-config.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
