@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loan Ledger</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14302a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Loan Ledger">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💸</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2ef;--card:#fff;--ink:#14302a;--mute:#5f7a72;--line:#d5e0db;--acc:#14302a;--accfg:#f3f7f5;--ok:#2d7d58;--due:#b7791f;--bad:#c0392b;--chip:#e3ece8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1a17;--card:#17262b;--ink:#e6f0ec;--mute:#8fa9a0;--line:#264039;--acc:#e6f0ec;--accfg:#0f1a17;--ok:#5fc795;--due:#e8b04a;--bad:#ef7a6c;--chip:#1f332e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1a17;--card:#17262b;--ink:#e6f0ec;--mute:#8fa9a0;--line:#264039;--acc:#e6f0ec;--accfg:#0f1a17;--ok:#5fc795;--due:#e8b04a;--bad:#ef7a6c;--chip:#1f332e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 90px}
+h1{font-size:28px;font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:18px;font-weight:600;margin:24px 0 10px}
+.sub{color:var(--mute);margin:0 0 18px}
+.tabs{display:flex;gap:6px;margin-bottom:16px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sum b{display:block;font-size:22px;font-weight:800}
+.sum span{color:var(--mute);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.amt{font-weight:800;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute);font-size:14px}
+.bad{color:var(--bad)}.ok{color:var(--ok)}.due{color:var(--due)}
+button.b{border:0;background:var(--acc);color:var(--accfg);padding:9px 14px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+button.g{border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 12px;border-radius:9px;font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--due);outline-offset:2px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line);gap:8px}
+.item:first-of-type{border-top:0}
+.bar{height:8px;background:var(--chip);border-radius:6px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--ok)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:8px;padding:5px 8px;font:inherit;font-size:12px;cursor:pointer}
+.chip.paid{background:var(--ok);color:#fff;border-color:var(--ok)}
+.chip.overdue{border-color:var(--bad);color:var(--bad);font-weight:600}
+.chip.now{border-color:var(--due);color:var(--due);font-weight:600}
+.fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 4px 14px rgba(0,0,0,.25);padding:14px 18px;border-radius:30px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);width:min(92vw,420px);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.back{background:none;border:0;color:var(--mute);font:inherit;cursor:pointer;padding:0 0 10px}
+.empty{text-align:center;color:var(--mute);padding:36px 10px}
+.gate{max-width:420px;margin:0 auto;padding:40px 16px}
+.gate[hidden]{display:none}
+body.locked main,body.locked .fab,body.locked #acct{display:none}
+#acct{max-width:640px;margin:0 auto;padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
+#acct:empty{display:none}
+</style>
+</head>
+<body class="locked">
+<div id="acct"></div>
+<div class="gate" id="gate">
+  <form class="card" id="gf" style="padding:20px">
+    <h1>Loan Ledger</h1>
+    <p class="sub" id="gmsg">Loading…</p>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" minlength="6" required>
+    <div class="row" style="margin-top:16px;justify-content:flex-start"><button class="b" id="si" type="submit">Sign in</button><button class="g" id="su" type="button">Create account</button></div>
+    <p style="margin:14px 0 0"><button class="back" id="fp" type="button" style="padding:0">Forgot password?</button></p>
+  </form>
+</div>
+<main id="app"></main>
+<button class="b fab" id="add">+ Add loan</button>
+<dialog id="dlg">
+  <form method="dialog" id="f" onsubmit="return false">
+    <h2 style="margin-top:0">New loan</h2>
+    <label for="fr">Friend</label><input id="fr" list="fl" required autocomplete="off"><datalist id="fl"></datalist>
+    <label for="nt">Note (optional)</label><input id="nt" placeholder="e.g. Slice loan for phone">
+    <div class="two">
+      <div><label for="am">Amount taken (₹)</label><input id="am" type="number" min="1" required inputmode="decimal"></div>
+      <div><label for="dt">Date taken</label><input id="dt" type="date" required></div>
+      <div><label for="mo">Months to repay</label><input id="mo" type="number" min="1" required inputmode="numeric"></div>
+      <div><label for="pm">Monthly repayment (₹)</label><input id="pm" type="number" min="1" required inputmode="decimal" placeholder="As shown in Slice"></div>
+    </div>
+    <label for="fm">First repayment month</label><input id="fm" type="month" required>
+    <label for="dd">Due day of month</label><input id="dd" type="number" min="1" max="28" value="5">
+    <p class="mute" id="hint"></p>
+    <div class="row" style="margin-top:12px"><button type="button" class="g" id="cx">Cancel</button><button type="button" class="b" id="sv">Save loan</button></div>
+  </form>
+</dialog>
+<script>
+const KEY="loanLedger.v1";
+let S={loans:[]},view="month",open=null;
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}
+const save=()=>{S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.onSaved)window.onSaved()};
+window.AppSync={get:()=>S,set:x=>{S={loans:x.loans||[],updated:x.updated||0};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}open=null;render()}};
+const $=s=>document.querySelector(s);
+const inr=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const fmt=d=>d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"2-digit"});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function dueDate(l,k){const d=new Date((l.first?l.first+"-01":l.date)+"T00:00:00"),o=l.first?0:1;return new Date(d.getFullYear(),d.getMonth()+o+k,l.dueDay)}
+function inst(l){return Array.from({length:l.months},(_,k)=>{const dd=dueDate(l,k),t=today(),paid=l.paid.includes(k);
+  let st="up";if(paid)st="paid";else if(dd<=t){st=(dd.getFullYear()*12+dd.getMonth()<t.getFullYear()*12+t.getMonth())?"overdue":"now"}
+  return{k,dd,paid,st}})}
+function friends(){const m={};S.loans.forEach(l=>{(m[l.friend.toLowerCase()]??={name:l.friend,loans:[]}).loans.push(l)});return Object.values(m).sort((a,b)=>a.name.localeCompare(b.name))}
+function stats(loans){let borrowed=0,total=0,paidAmt=0,dueNow=0,overdue=0;
+  loans.forEach(l=>{borrowed+=l.amount;total+=l.monthly*l.months;inst(l).forEach(i=>{if(i.paid)paidAmt+=l.monthly;else if(i.st=="now")dueNow+=l.monthly;else if(i.st=="overdue"){overdue+=l.monthly}})});
+  return{borrowed,total,paidAmt,dueNow,overdue,left:total-paidAmt}}
+function toggle(id,k){const l=S.loans.find(x=>x.id==id);l.paid=l.paid.includes(k)?l.paid.filter(x=>x!=k):[...l.paid,k];save();render()}
+function payAll(name){S.loans.filter(l=>l.friend.toLowerCase()==name.toLowerCase()).forEach(l=>inst(l).forEach(i=>{if((i.st=="now"||i.st=="overdue")&&!l.paid.includes(i.k))l.paid.push(i.k)}));save();render()}
+function del(id){if(confirm("Delete this loan completely? Its history and totals will be removed.")){S.loans=S.loans.filter(l=>l.id!=id);save();render()}}
+const cycleKey=()=>{const t=today();return t.getFullYear()*12+t.getMonth()+(t.getDate()>=5?1:0)};
+const keyName=k=>new Date(Math.floor(k/12),k%12,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+function slice(){const cur=cycleKey();let borrowed=0,total=0,fromNow=0,thisM=0;const by={};
+  S.loans.filter(l=>!l.settled).forEach(l=>{borrowed+=l.amount;total+=l.monthly*l.months;inst(l).forEach(i=>{const key=i.dd.getFullYear()*12+i.dd.getMonth();if(key>=cur){fromNow+=l.monthly;(by[key]??=[]).push({f:l.friend,a:l.monthly});if(key==cur)thisM+=l.monthly}})});
+  let h=`<h1>Slice</h1><p class="sub">What you repay Slice across your active loans, based on the monthly amounts you entered. Loans marked “Paid in full” are left out.</p>
+  <div class="sum"><div><b class="due">${inr(thisM)}</b><span>Slice payment for ${keyName(cur)}</span></div><div><b>${inr(fromNow)}</b><span>Left to pay, from ${keyName(cur)}</span></div>
+  <div><b>${inr(total)}</b><span>Total repayment to Slice</span></div><div><b>${inr(borrowed)}</b><span>Total borrowed (${inr(total-borrowed)} extra)</span></div></div><h2>Month by month</h2>`;
+  const keys=Object.keys(by).map(Number).sort((a,b)=>a-b);
+  if(!keys.length)return h+`<div class="empty">No upcoming Slice payments.</div>`;
+  keys.forEach(k=>{const rows=by[k],sum=rows.reduce((a,r)=>a+r.a,0),d=new Date(Math.floor(k/12),k%12,1),names={};rows.forEach(r=>names[r.f]=(names[r.f]||0)+r.a);
+    h+=`<div class="card"><div class="row"><b>${d.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}${k==cur?" (next)":""}</b><span class="amt">${inr(sum)}</span></div><div class="mute">${Object.entries(names).map(([n,a])=>esc(n)+" "+inr(a)).join(" · ")}</div></div>`});
+  return h}
+function settle(id){if(confirm("Friend repaid this whole loan? All remaining months will be marked paid and it will stop appearing in monthly dues.")){const l=S.loans.find(x=>x.id==id);l.paid=Array.from({length:l.months},(_,k)=>k);l.settled=true;save();render()}}
+function month(){
+  const all=stats(S.loans),fs=friends(),cm=cycleKey();let mt=0,mp=0;S.loans.forEach(l=>inst(l).forEach(i=>{if(i.dd.getFullYear()*12+i.dd.getMonth()==cm){mt+=l.monthly;if(i.paid)mp+=l.monthly}}));let h=`<h1>This month</h1><p class="sub">Collecting for ${keyName(cm)}. On the 5th of each month this moves on to the next month.</p>
+  <div class="card"><div class="mute">Still to collect for ${keyName(cm)}</div><div class="row"><b style="font-size:28px">${inr(mt-mp)}</b><span class="mute">of ${inr(mt)} total</span></div><div class="bar"><i style="width:${mt?mp/mt*100:0}%"></i></div>${fs.map(f=>{let a=0,p=0;f.loans.forEach(l=>inst(l).forEach(i=>{if(i.dd.getFullYear()*12+i.dd.getMonth()==cm){a+=l.monthly;if(i.paid)p+=l.monthly}}));return a?`<div class="item"><span>${esc(f.name)}</span><span class="amt ${p==a?"ok":""}">${p==a?"✓ collected":inr(a-p)}</span></div>`:""}).join("")}${mt?"":'<div class="mute">No installments fall in this month. Check each loan’s first repayment month.</div>'}</div>
+  <div class="sum"><div><b class="due">${inr(all.dueNow)}</b><span>Due now</span></div><div><b class="bad">${inr(all.overdue)}</b><span>Overdue</span></div>
+  <div><b>${inr(all.left)}</b><span>Still to collect</span></div><div><b>${inr(all.paidAmt)}</b><span>Collected so far</span></div></div>`;
+  let any=false;
+  fs.forEach(f=>{const rows=[];f.loans.forEach(l=>inst(l).forEach(i=>{if(i.st=="now"||i.st=="overdue"||(!i.paid&&i.dd.getFullYear()*12+i.dd.getMonth()==cm))rows.push({l,i})}));
+    if(!rows.length)return;any=true;const t=rows.reduce((a,r)=>a+r.l.monthly,0);
+    h+=`<div class="card"><div class="row"><div><b>${esc(f.name)}</b><div class="mute">${rows.length} installment${rows.length>1?"s":""}</div></div><div class="amt">${inr(t)}</div></div>`;
+    rows.forEach(r=>{h+=`<div class="item"><div><div>${esc(r.l.note||"Loan of "+inr(r.l.amount))}</div><div class="mute ${r.i.st=="overdue"?"bad":""}">${r.i.st=="overdue"?"Overdue · ":""}due ${fmt(r.i.dd)} · month ${r.i.k+1} of ${r.l.months}</div></div>
+      <div class="row"><span class="amt">${inr(r.l.monthly)}</span><button class="b" data-t="${r.l.id}:${r.i.k}">Paid</button></div></div>`});
+    if(rows.length>1)h+=`<div style="margin-top:8px"><button class="g" data-all="${esc(f.name)}">Mark all paid</button></div>`;h+=`</div>`});
+  if(!any)h+=`<div class="empty">${S.loans.length?"Nothing due right now. The next installment appears on its due date.":"No loans yet. Tap “Add loan” to start."}</div>`;
+  return h}
+function list(){const fs=friends();let h=`<h1>Friends</h1><p class="sub">Everything each friend owes you, across all their loans.</p>`;
+  if(!fs.length)return h+`<div class="empty">No friends yet. Add a loan to create one.</div>`;
+  fs.forEach(f=>{const s=stats(f.loans);h+=`<div class="card" style="cursor:pointer" tabindex="0" role="button" data-f="${esc(f.name)}"><div class="row"><b>${esc(f.name)}</b><span class="amt">${inr(s.left)} left</span></div>
+    <div class="mute">${f.loans.length} loan${f.loans.length>1?"s":""} · borrowed ${inr(s.borrowed)} · repays ${inr(s.total)} in total</div>
+    <div class="bar"><i style="width:${s.total?s.paidAmt/s.total*100:0}%"></i></div>
+    <div class="mute">${s.overdue?`<span class="bad">${inr(s.overdue)} overdue</span> · `:""}${s.dueNow?`<span class="due">${inr(s.dueNow)} due now</span>`:"Nothing due now"}</div></div>`});
+  return h}
+function profile(){const f=friends().find(x=>x.name.toLowerCase()==open.toLowerCase());if(!f){open=null;return list()}
+  const s=stats(f.loans);let h=`<button class="back" id="bk">‹ All friends</button><h1>${esc(f.name)}</h1><p class="sub">${f.loans.length} loan${f.loans.length>1?"s":""}</p>
+  <div class="sum"><div><b>${inr(s.borrowed)}</b><span>Total borrowed</span></div><div><b>${inr(s.total)}</b><span>Total to repay</span></div>
+  <div><b class="ok">${inr(s.paidAmt)}</b><span>Repaid</span></div><div><b>${inr(s.left)}</b><span>Balance</span></div></div>`;
+  h+=`<h2>Loans</h2>`;
+  f.loans.forEach(l=>{const is=inst(l),n=is.filter(i=>i.paid).length;
+    h+=`<div class="card"><div class="row"><b>${esc(l.note||"Loan")}${n==l.months?' <span class="ok">· fully repaid</span>':""}</b><span class="amt">${inr(l.amount)}</span></div>
+    <div class="mute">Taken ${fmt(new Date(l.date+"T00:00:00"))} · ${inr(l.monthly)} × ${l.months} months · due on the ${l.dueDay}th</div>
+    <div class="bar"><i style="width:${n/l.months*100}%"></i></div>
+    <div class="row mute"><span>${n} of ${l.months} paid</span><span>${l.months-n} month${l.months-n==1?"":"s"} left</span></div>
+    <div class="chips">${is.map(i=>`<button class="chip ${i.st}" data-t="${l.id}:${i.k}" title="Tap to ${i.paid?"undo":"mark paid"}">${i.dd.toLocaleDateString("en-IN",{month:"short",year:"2-digit"})}${i.paid?" ✓":""}</button>`).join("")}</div>
+    <div class="row" style="margin-top:10px;justify-content:flex-start">${n<l.months?`<button class="b" data-s="${l.id}">Paid in full</button>`:""}<button class="g" data-d="${l.id}">Delete loan</button></div></div>`});
+  return h}
+function render(){
+  $("#app").innerHTML=(open?"":`<div class="tabs"><button data-v="month" class="${view=="month"?"on":""}">This month</button><button data-v="friends" class="${view=="friends"?"on":""}">Friends</button><button data-v="slice" class="${view=="slice"?"on":""}">Slice</button></div>`)+(open?profile():view=="month"?month():view=="slice"?slice():list());
+  $("#fl").innerHTML=friends().map(f=>`<option value="${esc(f.name)}">`).join("")}
+$("#app").addEventListener("click",e=>{const t=e.target.closest("[data-t],[data-all],[data-f],[data-d],[data-s],[data-v],#bk");if(!t)return;
+  if(t.dataset.t){const[a,b]=t.dataset.t.split(":");toggle(+a,+b)}
+  else if(t.dataset.all)payAll(t.dataset.all);
+  else if(t.dataset.f){open=t.dataset.f;render();scrollTo(0,0)}
+  else if(t.dataset.d)del(+t.dataset.d);
+  else if(t.dataset.s)settle(+t.dataset.s);
+  else if(t.dataset.v){view=t.dataset.v;render()}
+  else if(t.id=="bk"){open=null;view="friends";render()}});
+$("#app").addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.dataset.f){open=e.target.dataset.f;render()}});
+const hint=()=>{const a=+$("#am").value,m=+$("#mo").value;
+  const p=+$("#pm").value;$("#hint").textContent=(a&&m&&p)?`Total to repay: ${inr(p*m)}${p*m>a?` (${inr(p*m-a)} above the amount taken)`:""}`:""};
+["am","mo","pm"].forEach(i=>$("#"+i).addEventListener("input",()=>{if(i=="pm")$("#pm").dataset.edited=1;hint()}));
+$("#add").onclick=()=>{$("#f").reset();delete $("#pm").dataset.edited;$("#dt").value=new Date().toISOString().slice(0,10);$("#dd").value=5;const n=new Date(),m1=new Date(n.getFullYear(),n.getMonth()+1,1);$("#fm").value=m1.getFullYear()+"-"+String(m1.getMonth()+1).padStart(2,"0");$("#hint").textContent="";if(open)$("#fr").value=open;$("#dlg").showModal()};
+$("#cx").onclick=()=>$("#dlg").close();
+$("#sv").onclick=()=>{if(!$("#f").reportValidity())return;
+  S.loans.push({id:Date.now(),friend:$("#fr").value.trim(),note:$("#nt").value.trim(),amount:+$("#am").value,date:$("#dt").value,first:$("#fm").value,months:Math.round(+$("#mo").value),monthly:+$("#pm").value,dueDay:Math.min(28,Math.max(1,+$("#dd").value||5)),paid:[]});
+  save();$("#dlg").close();render()};
+render();
+</script>
+<script type="module" src="sync.js"></script>
+<script>
+if("serviceWorker" in navigator){addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+</script>
+</body>
+</html>
