@@ -138,12 +138,13 @@ function slice(){const cur=cycleKey();let borrowed=0,total=0,fromNow=0,thisM=0;c
   return h}
 function settle(id){if(confirm("Friend repaid this whole loan? All remaining months will be marked paid and it will stop appearing in monthly dues.")){const l=S.loans.find(x=>x.id==id);l.paid=Array.from({length:l.months},(_,k)=>k);l.settled=true;save();render()}}
 let editId=null;
-function splitAmt(total,n){const whole=Number.isInteger(total),u=whole?1:100,t=Math.round(total*u),b=Math.floor(t/n),r=t-b*n;return Array.from({length:n},(_,i)=>(b+(i<r?1:0))/u)}
+let fsort=(()=>{try{return localStorage.getItem("loanLedger.sort")||"az"}catch(e){return"az"}})();
+function splitAmt(total,n){return Array(n).fill(Math.ceil(Math.round(total*100)/(100*n)-1e-9))}
 function people(){const ps=[{name:$("#fr").value.trim(),phone:normPhone($("#ph").value)}];document.querySelectorAll("#extra .xr").forEach(r=>{const nm=r.querySelector(".xn").value.trim();if(nm)ps.push({name:nm,phone:normPhone(r.querySelector(".xp").value)})});return ps}
 function splitNote(){const el=$("#splitnote"),n=people().filter(x=>x.name).length,a=+$("#am").value,pm=+$("#pm").value;
   if(n<2){el.textContent="";return}
   if(!a||!pm){el.textContent="Split equally between "+n+" people. Enter the total amount and monthly repayment to see each share.";return}
-  el.textContent="Split equally between "+n+" people: about "+inr(splitAmt(a,n)[0])+" each, "+inr(splitAmt(pm,n)[0])+" per month each."}
+  el.textContent="Split equally between "+n+" people: "+inr(splitAmt(a,n)[0])+" each, "+inr(splitAmt(pm,n)[0])+" per month each."+((a/n%1||pm/n%1)?" Uneven amounts are rounded up to the next rupee.":"")}
 function addPerson(){const r=document.createElement("div");r.className="two xr";r.style.cssText="margin-top:8px;grid-template-columns:1fr 1fr auto;align-items:end";
   r.innerHTML='<input class="xn" list="fl" placeholder="Name" autocomplete="off"><input class="xp" type="tel" inputmode="tel" placeholder="WhatsApp (optional)" autocomplete="off"><button type="button" class="g xd" aria-label="Remove person">\u2715</button>';
   const xn=r.querySelector(".xn"),xp=r.querySelector(".xp");
@@ -174,8 +175,8 @@ function wa(name){const cm=cycleKey(),f=findF(name);if(!f)return;const p=phoneOf
   sentMark(cm,f.name);window.open("https://wa.me/"+p+"?text="+encodeURIComponent(msgText(f,cm)),"_blank");render()}
 function copyMsg(name){const f=findF(name);if(!f)return;try{navigator.clipboard.writeText(msgText(f,cycleKey())).then(()=>alert("Message copied"))}catch(e){alert("Could not copy")}}
 function remind(){const cm=cycleKey(),fs=friends();let slc=0,col=0;S.loans.forEach(l=>inst(l).forEach(i=>{if(ikey(i)!=cm)return;if(!l.settled)slc+=l.monthly;if(!i.paid)col+=l.monthly}));let any=false,h=`<h1>Reminders</h1><p class="sub">WhatsApp messages for ${keyName(cm)}. Tap Send, WhatsApp opens with the message ready, then press send there.</p><div class="sum" style="margin-bottom:14px"><div><b class="due">${inr(slc)}</b><span>To pay Slice for ${keyName(cm)}</span></div><div><b>${inr(col)}</b><span>Still to collect from friends</span></div></div>`;
-  fs.forEach(f=>{const rows=dueRows(f,cm);if(!rows.length)return;any=true;const tot=rows.reduce((a,r)=>a+r.l.monthly,0),p=phoneOf(f.name),sent=wasSent(cm,f.name);
-    h+=`<div class="card"><div class="row"><b>${esc(f.name)}</b><span class="amt">${inr(tot)}</span></div><div class="mute">${p?"+"+p:"No WhatsApp number yet"}${sent?' \u00b7 <span class="ok">opened \u2713</span>':""}</div>
+  fs.slice().sort((a,b)=>wasSent(cm,a.name)-wasSent(cm,b.name)).forEach(f=>{const rows=dueRows(f,cm);if(!rows.length)return;any=true;const tot=rows.reduce((a,r)=>a+r.l.monthly,0),p=phoneOf(f.name),sent=wasSent(cm,f.name);
+    h+=`<div class="card"${sent?' style="opacity:.65"':""}><div class="row"><b>${esc(f.name)}</b><span class="amt">${inr(tot)}</span></div><div class="mute">${p?"+"+p:"No WhatsApp number yet"}${sent?' \u00b7 <span class="ok">opened \u2713</span>':""}</div>
     <pre class="msg">${esc(msgText(f,cm))}</pre><div class="row" style="justify-content:flex-start"><button class="b" data-w="${esc(f.name)}">${p?(sent?"Send again":"Send on WhatsApp"):"Add number"}</button><button class="g" data-cp="${esc(f.name)}">Copy</button></div></div>`});
   if(!any)h+=`<div class="empty">${fs.length?"Everyone has paid for "+keyName(cm)+". Nothing to remind.":"No friends yet."}</div>`;
   return h}
@@ -194,7 +195,7 @@ function month(){
     if(rows.length>1)h+=`<div style="margin-top:8px"><button class="g" data-all="${esc(f.name)}">Mark all paid</button></div>`;h+=`</div>`});
   if(!any)h+=`<div class="empty">${S.loans.length?"Nothing due right now. The next installment appears on its due date.":"No loans yet. Tap “Add loan” to start."}</div>`;
   return h}
-function list(){const fs=friends();let h=`<h1>Friends</h1><p class="sub">Everything each friend owes you, across all their loans.</p>`;
+function list(){const fs=friends();if(fsort=="amt")fs.sort((a,b)=>stats(b.loans).borrowed-stats(a.loans).borrowed||a.name.localeCompare(b.name));let h=`<h1>Friends</h1><p class="sub">Everything each friend owes you, across all their loans.</p>${fs.length>1?`<div class="tabs" style="margin-bottom:12px"><button data-sort="az" class="${fsort=="az"?"on":""}">A–Z</button><button data-sort="amt" class="${fsort=="amt"?"on":""}">Loan amount</button></div>`:""}`;
   if(!fs.length)return h+`<div class="empty">No friends yet. Add a loan to create one.</div>`;
   fs.forEach(f=>{const s=stats(f.loans);h+=`<div class="card" style="cursor:pointer" tabindex="0" role="button" data-f="${esc(f.name)}"><div class="row"><b>${esc(f.name)}</b><span class="amt">${inr(s.left)} left</span></div>
     <div class="mute">${f.loans.length} loan${f.loans.length>1?"s":""} · borrowed ${inr(s.borrowed)} · repays ${inr(s.total)} in total</div>
@@ -217,13 +218,14 @@ function profile(){const f=friends().find(x=>x.name.toLowerCase()==open.toLowerC
 function render(){
   $("#app").innerHTML=(open?"":`<div class="tabs"><button data-v="month" class="${view=="month"?"on":""}">This month</button><button data-v="friends" class="${view=="friends"?"on":""}">Friends</button><button data-v="slice" class="${view=="slice"?"on":""}">Slice</button><button data-v="remind" class="${view=="remind"?"on":""}">Remind</button></div>`)+(open?profile():view=="month"?month():view=="slice"?slice():view=="remind"?remind():list());
   $("#fl").innerHTML=friends().map(f=>`<option value="${esc(f.name)}">`).join("")}
-$("#app").addEventListener("click",e=>{const t=e.target.closest("[data-t],[data-all],[data-f],[data-d],[data-s],[data-e],[data-p],[data-w],[data-cp],[data-go],[data-v],#bk");if(!t)return;
+$("#app").addEventListener("click",e=>{const t=e.target.closest("[data-t],[data-all],[data-f],[data-d],[data-s],[data-e],[data-p],[data-w],[data-cp],[data-go],[data-sort],[data-v],#bk");if(!t)return;
   if(t.dataset.t){const[a,b]=t.dataset.t.split(":");toggle(+a,+b)}
   else if(t.dataset.all)payAll(t.dataset.all);
   else if(t.dataset.f){open=t.dataset.f;render();scrollTo(0,0)}
   else if(t.dataset.d)del(+t.dataset.d);
   else if(t.dataset.s)settle(+t.dataset.s);
   else if(t.dataset.e)editLoan(+t.dataset.e);
+  else if(t.dataset.sort){fsort=t.dataset.sort;try{localStorage.setItem("loanLedger.sort",fsort)}catch(e){}render()}
   else if(t.dataset.p)editPhone(t.dataset.p);
   else if(t.dataset.w)wa(t.dataset.w);
   else if(t.dataset.cp)copyMsg(t.dataset.cp);
