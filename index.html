@@ -115,7 +115,7 @@ const fmt=d=>d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"2-d
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function dueDate(l,k){const d=new Date((l.first?l.first+"-01":l.date)+"T00:00:00"),o=l.first?0:1;return new Date(d.getFullYear(),d.getMonth()+o+k,l.dueDay)}
 function inst(l){return Array.from({length:l.months},(_,k)=>{const dd=dueDate(l,k),t=today(),paid=l.paid.includes(k);
-  let st="up";if(paid)st="paid";else if(dd<=t){st=(dd.getFullYear()*12+dd.getMonth()<t.getFullYear()*12+t.getMonth())?"overdue":"now"}
+  let st="up";if(paid)st="paid";else if(new Date(dd.getFullYear(),dd.getMonth(),1)<=t){st=(dd.getFullYear()*12+dd.getMonth()<t.getFullYear()*12+t.getMonth())?"overdue":"now"}
   return{k,dd,paid,st}})}
 function friends(){const m={};S.loans.forEach(l=>{(m[l.friend.toLowerCase()]??={name:l.friend,loans:[]}).loans.push(l)});return Object.values(m).sort((a,b)=>a.name.localeCompare(b.name))}
 function stats(loans){let borrowed=0,total=0,paidAmt=0,dueNow=0,overdue=0;
@@ -184,7 +184,7 @@ function month(){
   const all=stats(S.loans),fs=friends(),cm=cycleKey();let mt=0,mp=0;S.loans.forEach(l=>inst(l).forEach(i=>{if(i.dd.getFullYear()*12+i.dd.getMonth()==cm){mt+=l.monthly;if(i.paid)mp+=l.monthly}}));let pend=0;fs.forEach(f=>{if(dueRows(f,cm).length&&!wasSent(cm,f.name))pend++});let h=`<h1>This month</h1><p class="sub">Collecting for ${keyName(cm)}. On the 5th of each month this moves on to the next month.</p>
   <div class="card"><div class="mute">Still to collect for ${keyName(cm)}</div><div class="row"><b style="font-size:28px">${inr(mt-mp)}</b><span class="mute">of ${inr(mt)} total</span></div><div class="bar"><i style="width:${mt?mp/mt*100:0}%"></i></div>${fs.map(f=>{let a=0,p=0;f.loans.forEach(l=>inst(l).forEach(i=>{if(i.dd.getFullYear()*12+i.dd.getMonth()==cm){a+=l.monthly;if(i.paid)p+=l.monthly}}));return a?`<div class="item"><span>${esc(f.name)}</span><span class="amt ${p==a?"ok":""}">${p==a?"✓ collected":inr(a-p)}</span></div>`:""}).join("")}${mt?"":'<div class="mute">No installments fall in this month. Check each loan’s first repayment month.</div>'}</div>
   ${pend?`<div class="card row"><span>📲 ${pend} reminder${pend>1?"s":""} ready for ${keyName(cm)}</span><button class="b" data-go="1">Send</button></div>`:""}
-  <div class="sum"><div><b class="due">${inr(all.dueNow)}</b><span>Due now</span></div><div><b class="bad">${inr(all.overdue)}</b><span>Overdue</span></div>
+  <div class="sum"><div><b class="due">${inr(all.dueNow)}</b><span>Due this month</span></div><div><b class="bad">${inr(all.overdue)}</b><span>Overdue</span></div>
   <div><b>${inr(all.left)}</b><span>Still to collect</span></div><div><b>${inr(all.paidAmt)}</b><span>Collected so far</span></div></div>`;
   let any=false;
   fs.forEach(f=>{const rows=[];f.loans.forEach(l=>inst(l).forEach(i=>{if(i.st=="now"||i.st=="overdue"||(!i.paid&&i.dd.getFullYear()*12+i.dd.getMonth()==cm))rows.push({l,i})}));
@@ -200,7 +200,7 @@ function list(){const fs=friends();if(fsort=="amt")fs.sort((a,b)=>stats(b.loans)
   fs.forEach(f=>{const s=stats(f.loans);h+=`<div class="card" style="cursor:pointer" tabindex="0" role="button" data-f="${esc(f.name)}"><div class="row"><b>${esc(f.name)}</b><span class="amt">${inr(s.left)} left</span></div>
     <div class="mute">${f.loans.length} loan${f.loans.length>1?"s":""} · borrowed ${inr(s.borrowed)} · repays ${inr(s.total)} in total</div>
     <div class="bar"><i style="width:${s.total?s.paidAmt/s.total*100:0}%"></i></div>
-    <div class="mute">${s.overdue?`<span class="bad">${inr(s.overdue)} overdue</span> · `:""}${s.dueNow?`<span class="due">${inr(s.dueNow)} due now</span>`:"Nothing due now"}</div></div>`});
+    <div class="mute">${s.overdue?`<span class="bad">${inr(s.overdue)} overdue</span> · `:""}${s.dueNow?`<span class="due">${inr(s.dueNow)} due this month</span>`:"Nothing due this month"}</div></div>`});
   return h}
 function profile(){const f=friends().find(x=>x.name.toLowerCase()==open.toLowerCase());if(!f){open=null;return list()}
   const s=stats(f.loans);let h=`<button class="back" id="bk">‹ All friends</button><h1>${esc(f.name)}</h1><p class="sub">${f.loans.length} loan${f.loans.length>1?"s":""} · ${phoneOf(f.name)?"WhatsApp +"+phoneOf(f.name):"No WhatsApp number"} <button class="g" data-p="${esc(f.name)}" style="padding:4px 10px;margin-left:6px">${phoneOf(f.name)?"Edit":"Add number"}</button></p>
