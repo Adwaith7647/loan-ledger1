@@ -121,8 +121,8 @@ function friends(){const m={};S.loans.forEach(l=>{(m[l.friend.toLowerCase()]??={
 function stats(loans){let borrowed=0,total=0,paidAmt=0,dueNow=0,overdue=0;
   loans.forEach(l=>{borrowed+=l.amount;total+=l.monthly*l.months;inst(l).forEach(i=>{if(i.paid)paidAmt+=l.monthly;else if(i.st=="now")dueNow+=l.monthly;else if(i.st=="overdue"){overdue+=l.monthly}})});
   return{borrowed,total,paidAmt,dueNow,overdue,left:total-paidAmt}}
-function toggle(id,k){const l=S.loans.find(x=>x.id==id);l.paid=l.paid.includes(k)?l.paid.filter(x=>x!=k):[...l.paid,k];save();render()}
-function payAll(name){S.loans.filter(l=>l.friend.toLowerCase()==name.toLowerCase()).forEach(l=>inst(l).forEach(i=>{if((i.st=="now"||i.st=="overdue")&&!l.paid.includes(i.k))l.paid.push(i.k)}));save();render()}
+function toggle(id,k){const l=S.loans.find(x=>x.id==id);l.paid=l.paid.includes(k)?l.paid.filter(x=>x!=k):[...l.paid,k];save();render();if(l.paid.includes(k))afterPay([l.id])}
+function payAll(name){S.loans.filter(l=>l.friend.toLowerCase()==name.toLowerCase()).forEach(l=>inst(l).forEach(i=>{if((i.st=="now"||i.st=="overdue")&&!l.paid.includes(i.k))l.paid.push(i.k)}));save();render();afterPay(S.loans.filter(l=>l.friend.toLowerCase()==name.toLowerCase()).map(l=>l.id))}
 function del(id){if(confirm("Delete this loan completely? Its history and totals will be removed.")){S.loans=S.loans.filter(l=>l.id!=id);save();render()}}
 const cycleKey=()=>{const t=today();return t.getFullYear()*12+t.getMonth()+(t.getDate()>=5?1:0)};
 const keyName=k=>new Date(Math.floor(k/12),k%12,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
@@ -136,8 +136,22 @@ function slice(){const cur=cycleKey();let borrowed=0,total=0,fromNow=0,thisM=0;c
   keys.forEach(k=>{const rows=by[k],sum=rows.reduce((a,r)=>a+r.a,0),d=new Date(Math.floor(k/12),k%12,1),names={};rows.forEach(r=>names[r.f]=(names[r.f]||0)+r.a);
     h+=`<div class="card"><div class="row"><b>${d.toLocaleDateString("en-IN",{month:"long",year:"numeric"})}${k==cur?" (next)":""}</b><span class="amt">${inr(sum)}</span></div><div class="mute">${Object.entries(names).map(([n,a])=>esc(n)+" "+inr(a)).join(" · ")}</div></div>`});
   return h}
-function settle(id){if(confirm("Friend repaid this whole loan? All remaining months will be marked paid and it will stop appearing in monthly dues.")){const l=S.loans.find(x=>x.id==id);l.paid=Array.from({length:l.months},(_,k)=>k);l.settled=true;save();render()}}
+function settle(id){if(confirm("Friend repaid this whole loan? All remaining months will be marked paid and it will stop appearing in monthly dues.")){const l=S.loans.find(x=>x.id==id);l.paid=Array.from({length:l.months},(_,k)=>k);l.settled=true;save();render();afterPay([l.id])}}
 let editId=null;
+function afterPay(ids){
+  const done=S.loans.filter(l=>ids.includes(l.id)&&l.paid.length>=l.months);if(!done.length)return;
+  let changed=false;
+  [...new Set(done.map(l=>l.friend))].forEach(nm=>{
+    const key=nm.toLowerCase(),mine=S.loans.filter(l=>l.friend.toLowerCase()==key);
+    if(mine.every(l=>l.paid.length>=l.months)){
+      if(confirm(nm+" has finished all repayments. Delete "+nm+" and all their loans from the app?")){S.loans=S.loans.filter(l=>l.friend.toLowerCase()!=key);if(open&&open.toLowerCase()==key)open=null;changed=true}
+    }else{
+      done.filter(l=>l.friend.toLowerCase()==key).forEach(l=>{
+        if(confirm("\u201c"+(l.note||"Loan of "+inr(l.amount))+"\u201d for "+nm+" is fully repaid. Delete this loan?")){S.loans=S.loans.filter(x=>x.id!=l.id);changed=true}})
+    }});
+  if(changed){save();render()}}
+function clearDone(){const d=S.loans.filter(l=>l.paid.length>=l.months);if(!d.length)return;
+  if(confirm("Delete "+d.length+" fully repaid loan"+(d.length>1?"s":"")+"? Friends with no loans left will be removed too.")){S.loans=S.loans.filter(l=>l.paid.length<l.months);save();render()}}
 let fsort=(()=>{try{return localStorage.getItem("loanLedger.sort")||"az"}catch(e){return"az"}})();
 function splitAmt(total,n){return Array(n).fill(Math.ceil(Math.round(total*100)/(100*n)-1e-9))}
 function people(){const ps=[{name:$("#fr").value.trim(),phone:normPhone($("#ph").value)}];document.querySelectorAll("#extra .xr").forEach(r=>{const nm=r.querySelector(".xn").value.trim();if(nm)ps.push({name:nm,phone:normPhone(r.querySelector(".xp").value)})});return ps}
@@ -195,7 +209,7 @@ function month(){
     if(rows.length>1)h+=`<div style="margin-top:8px"><button class="g" data-all="${esc(f.name)}">Mark all paid</button></div>`;h+=`</div>`});
   if(!any)h+=`<div class="empty">${S.loans.length?"Nothing due right now. The next installment appears on its due date.":"No loans yet. Tap “Add loan” to start."}</div>`;
   return h}
-function list(){const fs=friends();if(fsort=="amt")fs.sort((a,b)=>stats(b.loans).borrowed-stats(a.loans).borrowed||a.name.localeCompare(b.name));let h=`<h1>Friends</h1><p class="sub">Everything each friend owes you, across all their loans.</p>${fs.length>1?`<div class="tabs" style="margin-bottom:12px"><button data-sort="az" class="${fsort=="az"?"on":""}">A–Z</button><button data-sort="amt" class="${fsort=="amt"?"on":""}">Loan amount</button></div>`:""}`;
+function list(){const fs=friends();if(fsort=="amt")fs.sort((a,b)=>stats(b.loans).borrowed-stats(a.loans).borrowed||a.name.localeCompare(b.name));let h=`<h1>Friends</h1><p class="sub">Everything each friend owes you, across all their loans.</p>${fs.length>1?`<div class="tabs" style="margin-bottom:12px"><button data-sort="az" class="${fsort=="az"?"on":""}">A–Z</button><button data-sort="amt" class="${fsort=="amt"?"on":""}">Loan amount</button></div>`:""}${S.loans.some(l=>l.paid.length>=l.months)?`<button class="g" data-clr="1" style="margin-bottom:12px">Clear completed loans</button>`:""}`;
   if(!fs.length)return h+`<div class="empty">No friends yet. Add a loan to create one.</div>`;
   fs.forEach(f=>{const s=stats(f.loans);h+=`<div class="card" style="cursor:pointer" tabindex="0" role="button" data-f="${esc(f.name)}"><div class="row"><b>${esc(f.name)}</b><span class="amt">${inr(s.left)} left</span></div>
     <div class="mute">${f.loans.length} loan${f.loans.length>1?"s":""} · borrowed ${inr(s.borrowed)} · repays ${inr(s.total)} in total</div>
@@ -218,13 +232,14 @@ function profile(){const f=friends().find(x=>x.name.toLowerCase()==open.toLowerC
 function render(){
   $("#app").innerHTML=(open?"":`<div class="tabs"><button data-v="month" class="${view=="month"?"on":""}">This month</button><button data-v="friends" class="${view=="friends"?"on":""}">Friends</button><button data-v="slice" class="${view=="slice"?"on":""}">Slice</button><button data-v="remind" class="${view=="remind"?"on":""}">Remind</button></div>`)+(open?profile():view=="month"?month():view=="slice"?slice():view=="remind"?remind():list());
   $("#fl").innerHTML=friends().map(f=>`<option value="${esc(f.name)}">`).join("")}
-$("#app").addEventListener("click",e=>{const t=e.target.closest("[data-t],[data-all],[data-f],[data-d],[data-s],[data-e],[data-p],[data-w],[data-cp],[data-go],[data-sort],[data-v],#bk");if(!t)return;
+$("#app").addEventListener("click",e=>{const t=e.target.closest("[data-t],[data-all],[data-f],[data-d],[data-s],[data-e],[data-p],[data-w],[data-cp],[data-go],[data-sort],[data-clr],[data-v],#bk");if(!t)return;
   if(t.dataset.t){const[a,b]=t.dataset.t.split(":");toggle(+a,+b)}
   else if(t.dataset.all)payAll(t.dataset.all);
   else if(t.dataset.f){open=t.dataset.f;render();scrollTo(0,0)}
   else if(t.dataset.d)del(+t.dataset.d);
   else if(t.dataset.s)settle(+t.dataset.s);
   else if(t.dataset.e)editLoan(+t.dataset.e);
+  else if(t.dataset.clr)clearDone();
   else if(t.dataset.sort){fsort=t.dataset.sort;try{localStorage.setItem("loanLedger.sort",fsort)}catch(e){}render()}
   else if(t.dataset.p)editPhone(t.dataset.p);
   else if(t.dataset.w)wa(t.dataset.w);
